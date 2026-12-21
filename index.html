@@ -1,0 +1,70 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gráfico MEXC Futuros</title>
+<style>html,body{margin:0;height:100%;background:#0e1117;color:#d6d9e0;font:13px system-ui}body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:border-box}nav{display:flex;gap:6px;overflow-x:auto;padding:6px;flex:none}input,select,button{background:#1b202b;color:inherit;border:1px solid #2c3340;border-radius:6px;padding:8px;font:inherit;flex:none}.on{border-color:#f0b90b}#s{padding:0 8px;color:#8b93a3}#c{flex:1;min-height:0}</style>
+<nav><input id="sym" value="BTC_USDT" size="10"><select id="iv"></select><select id="tp"><option>Velas<option>Heikin Ashi<option>Barras<option>Linha<option>Área</select><button id="ma">+MA</button><button id="ema">+EMA</button><button id="rsi">RSI</button></nav>
+<nav><button id="h">― Horizontal</button><button id="t">╱ Tendência</button><button id="undo">Desfazer</button><button id="rp">Replay</button><button id="nx">▶ Vela</button><button id="shot">Foto</button></nav>
+<div id="s"></div><div id="c"></div>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+// Cole aqui o endereço do seu Cloudflare Worker (sem barra no final)
+const PROXY='https://SEU-WORKER.workers.dev';
+const $=id=>document.getElementById(id),L=LightweightCharts;
+const IV={'1m':['Min1',60],'5m':['Min5',300],'15m':['Min15',900],'30m':['Min30',1800],'1h':['Min60',3600],'4h':['Hour4',14400],'8h':['Hour8',28800],'1D':['Day1',86400],'1S':['Week1',604800],'1M':['Month1',2592000]};
+for(const k in IV)$('iv').add(new Option(k));
+let cfg={s:'BTC_USDT',i:'15m',t:'Velas',ind:[],d:{},rsi:false};
+try{Object.assign(cfg,JSON.parse(localStorage.g||'{}'))}catch{}
+const save=()=>{try{localStorage.g=JSON.stringify(cfg)}catch{}};
+const ch=L.createChart($('c'),{autoSize:true,layout:{background:{color:'#0e1117'},textColor:'#aab'},grid:{vertLines:{color:'#1a1f29'},horzLines:{color:'#1a1f29'}},crosshair:{mode:0},timeScale:{timeVisible:true}});
+let data=[],main,extra=[],vol,ws,ping,cut=null,mode='',first=null,req=0;
+const say=m=>$('s').textContent=m;
+function avg(a,n,e){let r=[],s=0,p;a.forEach((x,i)=>{s+=x.close;if(i>=n)s-=a[i-n].close;if(i>=n-1){p=e&&p!=null?p+(x.close-p)*2/(n+1):s/n;r.push({time:x.time,value:p})}});return r}
+function rsi(a,n=14){let g=0,l=0,r=[];for(let i=1;i<a.length;i++){const d=a[i].close-a[i-1].close,k=Math.min(i,n);g+=(Math.max(d,0)-g)/k;l+=(Math.max(-d,0)-l)/k;if(i>=n)r.push({time:a[i].time,value:100-100/(1+g/(l||1e-9))})}return r}
+function ha(a){let o,c;return a.map(x=>{const nc=(x.open+x.high+x.low+x.close)/4;o=o==null?(x.open+x.close)/2:(o+c)/2;c=nc;return{time:x.time,open:o,close:c,high:Math.max(x.high,o,c),low:Math.min(x.low,o,c)}})}
+const view=()=>cut?data.slice(0,cut):data;
+function build(){
+ [main,vol,...extra].forEach(x=>x&&ch.removeSeries(x));extra=[];
+ const t=cfg.t,f={Barras:'addBarSeries',Linha:'addLineSeries','Área':'addAreaSeries'}[t]||'addCandlestickSeries';
+ main=ch[f]();
+ vol=ch.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
+ ch.priceScale('v').applyOptions({scaleMargins:{top:.85,bottom:0}});
+ const line=(o,d)=>{const s=ch.addLineSeries({lineWidth:1,priceLineVisible:false,lastValueVisible:false,...o});s.setData(d);extra.push(s);return s};
+ const a=view(),colors=['#f0b90b','#3b82f6','#e879f9','#22d3ee','#fff'];
+ cfg.ind.forEach(([k,n],i)=>line({color:colors[i%5],title:k+n},avg(a,n,k=='EMA')));
+ if(cfg.rsi){line({color:'#a78bfa',priceScaleId:'r',title:'RSI14',lastValueVisible:true},rsi(a));ch.priceScale('r').applyOptions({scaleMargins:{top:.72,bottom:.1}})}
+ (cfg.d[cfg.s]||[]).forEach(d=>{if(d.p!=null)line({color:'#f97316',lastValueVisible:true},a.map(x=>({time:x.time,value:d.p})));else{const m=new Map;d.pts.forEach(p=>{const b=a.filter(x=>x.time<=p.time).pop();if(b)m.set(b.time,p.value)});line({color:'#f97316',lineWidth:2},[...m].map(([time,value])=>({time,value})).sort((x,y)=>x.time-y.time))}});
+ const src=t=='Heikin Ashi'?ha(a):a;
+ main.setData(t=='Linha'||t=='Área'?a.map(x=>({time:x.time,value:x.close})):src);
+ vol.setData(a.map(x=>({time:x.time,value:x.vol,color:x.close>=x.open?'#26a69a66':'#ef535066'})));
+}
+async function load(){
+ const id=++req;cut=null;ws&&ws.close();clearInterval(ping);data=[];build();say('Carregando…');
+ const [iv,sec]=IV[cfg.i],end=Math.floor(Date.now()/1000);
+ try{
+  const j=await(await fetch(`${PROXY}/api/v1/contract/kline/${cfg.s}?interval=${iv}&start=${end-sec*2000}&end=${end}`)).json();
+  if(id!=req)return;if(!j.success||!j.data.time.length)throw Error(j.message||'sem dados');
+  const d=j.data;data=d.time.map((time,i)=>({time,open:+d.open[i],high:+d.high[i],low:+d.low[i],close:+d.close[i],vol:+d.vol[i]}));
+  build();say(cfg.s+' · '+cfg.i);live(iv,id);
+ }catch(e){if(id==req)say('Erro: '+e.message+' (confira o PROXY e o par)')}
+}
+function live(iv,id){
+ ws=new WebSocket('wss://contract.mexc.com/edge');
+ ws.onopen=()=>{ws.send(JSON.stringify({method:'sub.kline',param:{symbol:cfg.s,interval:iv}}));ping=setInterval(()=>ws.send('{"method":"ping"}'),15000)};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.channel!='push.kline'||id!=req)return;const k=m.data,x={time:k.t,open:+k.o,high:+k.h,low:+k.l,close:+k.c,vol:+k.q},last=data.at(-1);
+  if(x.time<last.time)return;x.time==last.time?data[data.length-1]=x:data.push(x);
+  if(!cut){const r=ch.timeScale().getVisibleLogicalRange();build();r&&ch.timeScale().setVisibleLogicalRange(r)}};
+ ws.onclose=()=>{if(id==req)setTimeout(()=>id==req&&load(),3000)};
+}
+$('sym').onchange=e=>{cfg.s=e.target.value.trim().toUpperCase();save();load()};
+$('iv').onchange=e=>{cfg.i=e.target.value;save();load()};
+$('tp').onchange=e=>{cfg.t=e.target.value;save();build()};
+for(const k of['MA','EMA'])$(k.toLowerCase()).onclick=()=>{const v=prompt('Período (0 remove todas as médias)',k=='MA'?200:20);if(v===null)return;const n=+v;if(n===0)cfg.ind=[];else if(n>1)cfg.ind.push([k,Math.round(n)]);save();build()};
+$('rsi').onclick=()=>{cfg.rsi=!cfg.rsi;save();build()};
+for(const m of['h','t'])$(m).onclick=()=>{mode=m;first=null;say(m=='h'?'Toque no preço':'Toque em 2 pontos')};
+ch.subscribeClick(p=>{if(!mode||!p.point||!p.time)return;const pt={time:p.time,value:main.coordinateToPrice(p.point.y)},l=cfg.d[cfg.s]??=[];
+ if(mode=='h')l.push({p:pt.value});else if(!first){first=pt;return}else l.push({pts:[first,pt]});
+ mode='';save();build();say(cfg.s+' · '+cfg.i)});
+$('undo').onclick=()=>{(cfg.d[cfg.s]||[]).pop();save();build()};
+$('rp').onclick=()=>{if(cut){cut=null;say('Ao vivo')}else{const r=ch.timeScale().getVisibleLogicalRange();if(!r)return;cut=Math.max(2,Math.min(data.length,Math.round((r.from+r.to)/2)));say('Replay: use ▶ Vela')}build()};
+$('nx').onclick=()=>{if(cut&&cut<data.length){cut++;build()}};
+$('shot').onclick=()=>{const a=document.createElement('a');a.href=ch.takeScreenshot().toDataURL();a.download=cfg.s+'.png';a.click()};
+$('sym').value=cfg.s;$('iv').value=cfg.i;$('tp').value=cfg.t;load();
+</script></html>

@@ -1,0 +1,3 @@
+1. Crie um Cloudflare Worker com o conteúdo de worker.js e publique.
+2. Em index.html, troque https://SEU-WORKER.workers.dev pelo endereço do Worker.
+3. Hospede o index.html (ex.: GitHub Pages).
