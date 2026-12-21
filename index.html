@@ -1,70 +1,56 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gráfico MEXC Futuros</title>
-<style>html,body{margin:0;height:100%;background:#0e1117;color:#d6d9e0;font:13px system-ui}body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:border-box}nav{display:flex;gap:6px;overflow-x:auto;padding:6px;flex:none}input,select,button{background:#1b202b;color:inherit;border:1px solid #2c3340;border-radius:6px;padding:8px;font:inherit;flex:none}.on{border-color:#f0b90b}#s{padding:0 8px;color:#8b93a3}#c{flex:1;min-height:0}</style>
-<nav><input id="sym" value="BTC_USDT" size="10"><select id="iv"></select><select id="tp"><option>Velas<option>Heikin Ashi<option>Barras<option>Linha<option>Área</select><button id="ma">+MA</button><button id="ema">+EMA</button><button id="rsi">RSI</button></nav>
-<nav><button id="h">― Horizontal</button><button id="t">╱ Tendência</button><button id="undo">Desfazer</button><button id="rp">Replay</button><button id="nx">▶ Vela</button><button id="shot">Foto</button></nav>
-<div id="s"></div><div id="c"></div>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CRYPTO LAB · Estudo</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1117;--panel:#151a23;--line:#252c38;--muted:#8791a2;--gold:#f0b90b;--green:#26a69a;--red:#ef5350}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:#d6d9e0;font:13px system-ui}body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}header strong{letter-spacing:.6px}small,.muted{color:var(--muted)}
+nav{display:flex;gap:6px;overflow:auto;padding:7px 8px;flex:none;border-bottom:1px solid var(--line)}button,select,input,textarea{background:#1b202b;color:inherit;border:1px solid #303847;border-radius:6px;padding:8px;font:inherit}button{white-space:nowrap}button.active{border-color:var(--gold);color:var(--gold)}.tabs{display:flex;padding:7px 8px;gap:8px}.tabs button{flex:1}.screen{display:none;flex:1;min-height:0;flex-direction:column}.screen.active{display:flex}#chart,#rsiChart{width:100%;min-height:0}#chart{height:65%;flex:1}#rsiChart{height:135px;flex:none;border-top:1px solid var(--line)}.status{padding:5px 10px;color:var(--muted);font-size:11px}.toolbar{display:flex;gap:6px;overflow:auto;padding:6px 8px}.toolbar button{font-size:12px}.panel{margin:8px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.stat{padding:9px;background:#10151d;border-radius:6px}.stat b{display:block;font-size:16px;margin-top:3px}.bars{display:flex;align-items:end;gap:3px;height:105px;padding:8px 0}.bar{flex:1;min-width:3px;background:#26a69a99;border-radius:2px 2px 0 0}.bar.down{background:#ef535099}.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.note{font-size:11px;color:var(--muted);padding:8px 12px}.pill{border:1px solid var(--line);border-radius:99px;padding:3px 7px;color:var(--muted)}#fullscreen{margin-left:auto}
+</style>
+</head>
+<body>
+<header><strong>CRYPTO LAB <span class="pill">MODO ESTUDO</span></strong><small>dados simulados</small></header>
+<div class="tabs"><button id="tabChart" class="active">Gráfico</button><button id="tabVolume">Monitor de volumes</button></div>
+<section id="screenChart" class="screen active">
+<nav><input id="symbol" value="BTC / USDT" size="10" aria-label="Ativo de estudo"><select id="interval"><option>5 min</option><option selected>15 min</option><option>1 hora</option><option>4 horas</option><option>1 dia</option></select><button id="fullscreen">Tela cheia</button></nav>
+<div class="toolbar"><button id="toggleEma12" class="active">EMA 12</button><button id="toggleEma26" class="active">EMA 26</button><button id="toggleEma50" class="active">EMA 50</button><button id="toggleLong" class="active">MA 200 + EMA 365</button><button id="toggleRsi" class="active">RSI PRO</button></div>
+<div id="chart"></div><div class="status" id="chartStatus">Gráfico demonstrativo · histórico fictício para estudo</div><div id="rsiChart"></div>
+<div class="note">Este projeto usa somente dados simulados. Não está conectado a corretoras e não realiza operações.</div>
+</section>
+<section id="screenVolume" class="screen">
+<div class="panel"><div class="stats"><div class="stat"><small>Maior volume do período</small><b id="bigVol">—</b></div><div class="stat"><small>Volume médio</small><b id="avgVol">—</b></div><div class="stat"><small>Última barra</small><b id="lastVol">—</b></div><div class="stat"><small>Barras analisadas</small><b id="countVol">—</b></div></div></div>
+<div class="panel"><b>Histórico de volume simulado</b><div class="bars" id="volumeBars"></div><div class="row"><span class="muted">Menor volume</span><b id="lowVol">—</b></div><div class="row"><span class="muted">Maior volume</span><b id="highVol">—</b></div></div>
+<div class="panel"><b>Leitura do monitor</b><p id="volumeText" class="muted">Os dados apresentados são fictícios e servem apenas para demonstrar a interface e os cálculos.</p></div>
+<div class="note">Sem dados reais de mercado. O monitor não gera alertas de compra ou venda.</div>
+</section>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script>
-// Cole aqui o endereço do seu Cloudflare Worker (sem barra no final)
-const PROXY='https://SEU-WORKER.workers.dev';
-const $=id=>document.getElementById(id),L=LightweightCharts;
-const IV={'1m':['Min1',60],'5m':['Min5',300],'15m':['Min15',900],'30m':['Min30',1800],'1h':['Min60',3600],'4h':['Hour4',14400],'8h':['Hour8',28800],'1D':['Day1',86400],'1S':['Week1',604800],'1M':['Month1',2592000]};
-for(const k in IV)$('iv').add(new Option(k));
-let cfg={s:'BTC_USDT',i:'15m',t:'Velas',ind:[],d:{},rsi:false};
-try{Object.assign(cfg,JSON.parse(localStorage.g||'{}'))}catch{}
-const save=()=>{try{localStorage.g=JSON.stringify(cfg)}catch{}};
-const ch=L.createChart($('c'),{autoSize:true,layout:{background:{color:'#0e1117'},textColor:'#aab'},grid:{vertLines:{color:'#1a1f29'},horzLines:{color:'#1a1f29'}},crosshair:{mode:0},timeScale:{timeVisible:true}});
-let data=[],main,extra=[],vol,ws,ping,cut=null,mode='',first=null,req=0;
-const say=m=>$('s').textContent=m;
-function avg(a,n,e){let r=[],s=0,p;a.forEach((x,i)=>{s+=x.close;if(i>=n)s-=a[i-n].close;if(i>=n-1){p=e&&p!=null?p+(x.close-p)*2/(n+1):s/n;r.push({time:x.time,value:p})}});return r}
-function rsi(a,n=14){let g=0,l=0,r=[];for(let i=1;i<a.length;i++){const d=a[i].close-a[i-1].close,k=Math.min(i,n);g+=(Math.max(d,0)-g)/k;l+=(Math.max(-d,0)-l)/k;if(i>=n)r.push({time:a[i].time,value:100-100/(1+g/(l||1e-9))})}return r}
-function ha(a){let o,c;return a.map(x=>{const nc=(x.open+x.high+x.low+x.close)/4;o=o==null?(x.open+x.close)/2:(o+c)/2;c=nc;return{time:x.time,open:o,close:c,high:Math.max(x.high,o,c),low:Math.min(x.low,o,c)}})}
-const view=()=>cut?data.slice(0,cut):data;
-function build(){
- [main,vol,...extra].forEach(x=>x&&ch.removeSeries(x));extra=[];
- const t=cfg.t,f={Barras:'addBarSeries',Linha:'addLineSeries','Área':'addAreaSeries'}[t]||'addCandlestickSeries';
- main=ch[f]();
- vol=ch.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
- ch.priceScale('v').applyOptions({scaleMargins:{top:.85,bottom:0}});
- const line=(o,d)=>{const s=ch.addLineSeries({lineWidth:1,priceLineVisible:false,lastValueVisible:false,...o});s.setData(d);extra.push(s);return s};
- const a=view(),colors=['#f0b90b','#3b82f6','#e879f9','#22d3ee','#fff'];
- cfg.ind.forEach(([k,n],i)=>line({color:colors[i%5],title:k+n},avg(a,n,k=='EMA')));
- if(cfg.rsi){line({color:'#a78bfa',priceScaleId:'r',title:'RSI14',lastValueVisible:true},rsi(a));ch.priceScale('r').applyOptions({scaleMargins:{top:.72,bottom:.1}})}
- (cfg.d[cfg.s]||[]).forEach(d=>{if(d.p!=null)line({color:'#f97316',lastValueVisible:true},a.map(x=>({time:x.time,value:d.p})));else{const m=new Map;d.pts.forEach(p=>{const b=a.filter(x=>x.time<=p.time).pop();if(b)m.set(b.time,p.value)});line({color:'#f97316',lineWidth:2},[...m].map(([time,value])=>({time,value})).sort((x,y)=>x.time-y.time))}});
- const src=t=='Heikin Ashi'?ha(a):a;
- main.setData(t=='Linha'||t=='Área'?a.map(x=>({time:x.time,value:x.close})):src);
- vol.setData(a.map(x=>({time:x.time,value:x.vol,color:x.close>=x.open?'#26a69a66':'#ef535066'})));
-}
-async function load(){
- const id=++req;cut=null;ws&&ws.close();clearInterval(ping);data=[];build();say('Carregando…');
- const [iv,sec]=IV[cfg.i],end=Math.floor(Date.now()/1000);
- try{
-  const j=await(await fetch(`${PROXY}/api/v1/contract/kline/${cfg.s}?interval=${iv}&start=${end-sec*2000}&end=${end}`)).json();
-  if(id!=req)return;if(!j.success||!j.data.time.length)throw Error(j.message||'sem dados');
-  const d=j.data;data=d.time.map((time,i)=>({time,open:+d.open[i],high:+d.high[i],low:+d.low[i],close:+d.close[i],vol:+d.vol[i]}));
-  build();say(cfg.s+' · '+cfg.i);live(iv,id);
- }catch(e){if(id==req)say('Erro: '+e.message+' (confira o PROXY e o par)')}
-}
-function live(iv,id){
- ws=new WebSocket('wss://contract.mexc.com/edge');
- ws.onopen=()=>{ws.send(JSON.stringify({method:'sub.kline',param:{symbol:cfg.s,interval:iv}}));ping=setInterval(()=>ws.send('{"method":"ping"}'),15000)};
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.channel!='push.kline'||id!=req)return;const k=m.data,x={time:k.t,open:+k.o,high:+k.h,low:+k.l,close:+k.c,vol:+k.q},last=data.at(-1);
-  if(x.time<last.time)return;x.time==last.time?data[data.length-1]=x:data.push(x);
-  if(!cut){const r=ch.timeScale().getVisibleLogicalRange();build();r&&ch.timeScale().setVisibleLogicalRange(r)}};
- ws.onclose=()=>{if(id==req)setTimeout(()=>id==req&&load(),3000)};
-}
-$('sym').onchange=e=>{cfg.s=e.target.value.trim().toUpperCase();save();load()};
-$('iv').onchange=e=>{cfg.i=e.target.value;save();load()};
-$('tp').onchange=e=>{cfg.t=e.target.value;save();build()};
-for(const k of['MA','EMA'])$(k.toLowerCase()).onclick=()=>{const v=prompt('Período (0 remove todas as médias)',k=='MA'?200:20);if(v===null)return;const n=+v;if(n===0)cfg.ind=[];else if(n>1)cfg.ind.push([k,Math.round(n)]);save();build()};
-$('rsi').onclick=()=>{cfg.rsi=!cfg.rsi;save();build()};
-for(const m of['h','t'])$(m).onclick=()=>{mode=m;first=null;say(m=='h'?'Toque no preço':'Toque em 2 pontos')};
-ch.subscribeClick(p=>{if(!mode||!p.point||!p.time)return;const pt={time:p.time,value:main.coordinateToPrice(p.point.y)},l=cfg.d[cfg.s]??=[];
- if(mode=='h')l.push({p:pt.value});else if(!first){first=pt;return}else l.push({pts:[first,pt]});
- mode='';save();build();say(cfg.s+' · '+cfg.i)});
-$('undo').onclick=()=>{(cfg.d[cfg.s]||[]).pop();save();build()};
-$('rp').onclick=()=>{if(cut){cut=null;say('Ao vivo')}else{const r=ch.timeScale().getVisibleLogicalRange();if(!r)return;cut=Math.max(2,Math.min(data.length,Math.round((r.from+r.to)/2)));say('Replay: use ▶ Vela')}build()};
-$('nx').onclick=()=>{if(cut&&cut<data.length){cut++;build()}};
-$('shot').onclick=()=>{const a=document.createElement('a');a.href=ch.takeScreenshot().toDataURL();a.download=cfg.s+'.png';a.click()};
-$('sym').value=cfg.s;$('iv').value=cfg.i;$('tp').value=cfg.t;load();
-</script></html>
+const $=id=>document.getElementById(id),LC=LightweightCharts;
+let seed=42;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+const candles=[];let close=65000;
+for(let i=0;i<520;i++){const drift=Math.sin(i/19)*32+(rand()-.48)*105;const open=close;close=Math.max(1000,open+drift);const high=Math.max(open,close)+rand()*75,low=Math.min(open,close)-rand()*75;const vol=120+rand()*950+Math.abs(drift)*3;candles.push({time:Math.floor(Date.UTC(2026,0,1)/1000)+i*900,open,high,low,close,vol});}
+function ema(data,n){let p=null,a=2/(n+1);return data.map((x,i)=>{p=p==null?x.close:p+(x.close-p)*a;return i>=n-1?{time:x.time,value:p}:null}).filter(Boolean)}
+function sma(data,n){return data.map((x,i)=>i>=n-1?{time:x.time,value:data.slice(i-n+1,i+1).reduce((s,v)=>s+v.close,0)/n}:null).filter(Boolean)}
+function rsi(data,n=14){let ag=0,al=0,out=[];for(let i=1;i<data.length;i++){let d=data[i].close-data[i-1].close;ag=(ag*(n-1)+Math.max(d,0))/n;al=(al*(n-1)+Math.max(-d,0))/n;if(i>=n)out.push({time:data[i].time,value:100-100/(1+ag/(al||1e-10))})}return out}
+function averageLine(a,n){return a.map((x,i)=>i>=n-1?{time:x.time,value:a.slice(i-n+1,i+1).reduce((s,v)=>s+v.value,0)/n}:null).filter(Boolean)}
+const chart=LC.createChart($('chart'),{autoSize:true,layout:{background:{color:'#0e1117'},textColor:'#aab2c0'},grid:{vertLines:{color:'#1a202b'},horzLines:{color:'#1a202b'}},rightPriceScale:{borderColor:'#303847'},timeScale:{timeVisible:true,borderColor:'#303847'},crosshair:{mode:0}});
+const rchart=LC.createChart($('rsiChart'),{autoSize:true,layout:{background:{color:'#0e1117'},textColor:'#aab2c0'},grid:{vertLines:{color:'#1a202b'},horzLines:{color:'#1a202b'}},rightPriceScale:{borderColor:'#303847'},timeScale:{visible:false,borderColor:'#303847'},crosshair:{mode:0}});
+const price=chart.addCandlestickSeries({upColor:'#26a69a',downColor:'#ef5350',borderVisible:false,wickUpColor:'#26a69a',wickDownColor:'#ef5350'});
+const volume=chart.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});chart.priceScale('vol').applyOptions({scaleMargins:{top:.86,bottom:0}});
+const ma12=chart.addLineSeries({color:'#3b82f6',lineWidth:1,priceLineVisible:false,lastValueVisible:false}),ma26=chart.addLineSeries({color:'#a3e635',lineWidth:1,priceLineVisible:false,lastValueVisible:false}),ma50=chart.addLineSeries({color:'#9ca3af',lineWidth:1,priceLineVisible:false,lastValueVisible:false}),ma200=chart.addLineSeries({color:'#f0b90b',lineWidth:2,priceLineVisible:false,lastValueVisible:false}),ema365=chart.addLineSeries({color:'#d97706',lineWidth:2,priceLineVisible:false,lastValueVisible:false});
+const rline=rchart.addLineSeries({color:'#a78bfa',lineWidth:2,priceLineVisible:false}),ravg=rchart.addLineSeries({color:'#9ca3af',lineWidth:1,priceLineVisible:false});
+const lvl50=rchart.addLineSeries({color:'#697386',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false});lvl50.setData([{time:candles[0].time,value:50},{time:candles.at(-1).time,value:50}]);
+let flags={ema12:true,ema26:true,ema50:true,long:true,rsi:true};
+function apply(){const data={ema12:ema(candles,12),ema26:ema(candles,26),ema50:ema(candles,50),ma200:sma(candles,200),ema365:ema(candles,365)};ma12.setData(flags.ema12?data.ema12:[]);ma26.setData(flags.ema26?data.ema26:[]);ma50.setData(flags.ema50?data.ema50:[]);ma200.setData(flags.long?data.ma200:[]);ema365.setData(flags.long?data.ema365:[]);const rv=rsi(candles,14);rline.setData(flags.rsi?rv:[]);ravg.setData(flags.rsi?averageLine(rv,9):[]);lvl50.setData(flags.rsi?[{time:candles[0].time,value:50},{time:candles.at(-1).time,value:50}]:[]);price.setData(candles);volume.setData(candles.map(x=>({time:x.time,value:x.vol,color:x.close>=x.open?'#26a69a66':'#ef535066'})));chart.timeScale().fitContent();rchart.timeScale().fitContent();$('chartStatus').textContent=$('symbol').value+' · '+$('interval').value+' · série simulada'}
+apply();
+[['toggleEma12','ema12'],['toggleEma26','ema26'],['toggleEma50','ema50'],['toggleLong','long'],['toggleRsi','rsi']].forEach(([id,k])=>$(id).onclick=()=>{flags[k]=!flags[k];$(id).classList.toggle('active',flags[k]);apply()});
+function sync(source,target){source.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(r)target.timeScale().setVisibleLogicalRange(r)})}sync(chart,rchart);sync(rchart,chart);
+function renderVolume(){const a=candles.slice(-60),vals=a.map(x=>x.vol),max=Math.max(...vals),min=Math.min(...vals),avg=vals.reduce((s,v)=>s+v,0)/vals.length;$('bigVol').textContent=Math.round(max).toLocaleString('pt-BR');$('avgVol').textContent=Math.round(avg).toLocaleString('pt-BR');$('lastVol').textContent=Math.round(vals.at(-1)).toLocaleString('pt-BR');$('countVol').textContent=vals.length;$('lowVol').textContent=Math.round(min).toLocaleString('pt-BR');$('highVol').textContent=Math.round(max).toLocaleString('pt-BR');$('volumeBars').innerHTML=a.map(x=>'<div class="bar '+(x.close<x.open?'down':'')+'" style="height:'+Math.max(3,x.vol/max*100)+'%"></div>').join('');$('volumeText').textContent='Nas últimas 60 barras simuladas, o volume médio foi '+Math.round(avg).toLocaleString('pt-BR')+'. O maior valor foi '+Math.round(max).toLocaleString('pt-BR')+'. Estes números não representam o mercado real.'}
+renderVolume();
+$('tabChart').onclick=()=>switchTab('chart');$('tabVolume').onclick=()=>switchTab('volume');
+function switchTab(which){$('screenChart').classList.toggle('active',which==='chart');$('screenVolume').classList.toggle('active',which==='volume');$('tabChart').classList.toggle('active',which==='chart');$('tabVolume').classList.toggle('active',which==='volume');if(which==='chart'){chart.applyOptions({});rchart.applyOptions({});}}
+$('fullscreen').onclick=()=>{const el=$('screenChart');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.()};
+</script>
+</body></html>
